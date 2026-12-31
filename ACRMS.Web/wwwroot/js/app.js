@@ -307,8 +307,8 @@ function renderBarChart(labels, dataValues) {
             datasets: [{
                 label: "Spending (Rs.)",
                 data: dataValues,
-                backgroundColor: ["#4f46e5", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4"],
-                borderRadius: 6
+                backgroundColor: ["#000000", "#3a3a3a", "#6b6b6b", "#9b9b9b", "#e11d2e", "#000000"],
+                borderRadius: 0
             }]
         },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
