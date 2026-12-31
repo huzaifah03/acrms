@@ -13,6 +13,9 @@ public class User
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
+    [Range(0, double.MaxValue)]
+    public decimal MaxBudget { get; set; } = 50000;
+
     [JsonIgnore]
     public ICollection<Customer> Customers { get; set; } = new List<Customer>();
 }

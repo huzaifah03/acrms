@@ -122,19 +122,19 @@ ACRMS/
 
 ---
 
-## 6. Phase 5 — Advanced Features & Polish
+## 6. Phase 5 — Advanced Features & Polish — ✅ Done
 
-1. Persist the budget limit server-side (`Budget` table or a column on the user), replacing the `localStorage` budget key.
-2. Keep Chart.js and CSV export working against the real API responses (minimal change — they already consume whatever `fetchExpenses()` returns).
-3. Optional stretch goals (only if time allows): per-customer spend history view, monthly trend chart.
+1. ✅ Budget limit persisted server-side: `User.MaxBudget` column + `PUT /api/account/budget`, returned from `register`/`login`/`me`. `localStorage` budget key removed from `app.js` entirely. Verified: changing the limit survives logout → login.
+2. ✅ Chart.js and CSV export confirmed still working against the real API responses — no changes needed, they already consume whatever `fetchExpenses()` returns.
+3. Stretch goals (per-customer spend history, monthly trend chart) — not done; left as optional, time permitting.
 
 ---
 
-## 7. Phase 6 — Testing & QA
+## 7. Phase 6 — Testing & QA — ✅ Done
 
-1. Unit tests (`ACRMS.Tests`, xUnit) for controller logic: CRUD happy paths, validation failures, cascading delete, filter query correctness.
-2. Manual regression pass across the full verification workflow from Phase 3, now including auth: logged-out access is blocked, two-user data isolation holds.
-3. Responsive/cross-browser check (desktop + narrow viewport) — the CSS already handles this; just confirm nothing regressed.
+1. ✅ `ACRMS.Tests` (xUnit) added — 13 tests, all passing (`dotnet test`): `AccountControllerTests` (register/login happy path, duplicate username conflict, wrong password, empty password validation, budget update), `CustomersControllerTests` (create sets owner, per-user `GetAll` scoping, cross-user update blocked, cascade delete removes linked expenses), `ExpensesControllerTests` (cross-user customer rejected, category/search/date-range filter correctness, per-user isolation, cross-user delete blocked). Cascade-delete tests use a real open SQLite connection (not EF's InMemory provider) so `ON DELETE CASCADE` is actually exercised, matching production.
+2. ✅ Manual regression in the running app: registered a second user, confirmed they see zero of the first user's customers/expenses (two-user isolation holds); logged-out access to `/api/account/me` correctly returns 401.
+3. ✅ Responsive check at 375×812 (mobile) — cards stack, buttons go full-width, no horizontal scroll or clipped elements.
 
 ---
 

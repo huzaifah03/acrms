@@ -1,17 +1,15 @@
-/* ACRMS - Phase 2+: wired to the real ASP.NET Core Web API (Customers/Expenses/Account).
-   Only the budget limit is still kept client-side in localStorage (Phase 5 scope). */
+/* ACRMS - Phase 5: fully wired to the real ASP.NET Core Web API,
+   including the per-user budget limit (no more localStorage). */
 
 const API_BASE = "/api";
-const BUDGET_KEY = "acrms_maxBudget";
 
 let customers = [];
 let expenses = [];
 let categoryChart = null;
-let maxBudget = parseFloat(localStorage.getItem(BUDGET_KEY)) || 50000;
+let maxBudget = 50000;
 
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("date").valueAsDate = new Date();
-    document.getElementById("budgetInput").value = maxBudget;
     setupTabs();
     verifyLoginSession();
 });
@@ -40,7 +38,7 @@ async function verifyLoginSession() {
     const res = await fetch(`${API_BASE}/account/me`);
     if (res.ok) {
         const data = await res.json();
-        await enterApp(data.username);
+        await enterApp(data.username, data.maxBudget);
     }
 }
 
@@ -58,7 +56,7 @@ async function handleLogin() {
 
     const data = await res.json();
     showToast(`Welcome back, ${data.username}!`);
-    await enterApp(data.username);
+    await enterApp(data.username, data.maxBudget);
 }
 
 async function handleRegister() {
@@ -75,7 +73,7 @@ async function handleRegister() {
 
     const data = await res.json();
     showToast(`Account created. Welcome, ${data.username}!`);
-    await enterApp(data.username);
+    await enterApp(data.username, data.maxBudget);
 }
 
 async function handleLogout() {
@@ -83,10 +81,12 @@ async function handleLogout() {
     location.reload();
 }
 
-async function enterApp(username) {
+async function enterApp(username, budget) {
     document.getElementById("loginModal").classList.add("hidden");
     document.getElementById("mainApp").classList.remove("hidden");
     document.getElementById("currentUser").textContent = username;
+    maxBudget = budget ?? 50000;
+    document.getElementById("budgetInput").value = maxBudget;
     await loadCustomers();
     await fetchExpenses();
 }
@@ -281,14 +281,20 @@ function calculateSummaryAndChart(list) {
     renderBarChart(Object.keys(categoryTotals), Object.values(categoryTotals));
 }
 
-function setBudgetLimit() {
+async function setBudgetLimit() {
     const newLimit = parseFloat(document.getElementById("budgetInput").value);
-    if (newLimit > 0) {
-        maxBudget = newLimit;
-        localStorage.setItem(BUDGET_KEY, maxBudget);
-        calculateSummaryAndChart(expenses);
-        showToast("Monthly budget limit updated successfully!");
-    }
+    if (!(newLimit > 0)) return;
+
+    const res = await fetch(`${API_BASE}/account/budget`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ maxBudget: newLimit })
+    });
+    if (!res.ok) { showToast(await readError(res, "Could not update budget."), "error"); return; }
+
+    maxBudget = newLimit;
+    calculateSummaryAndChart(expenses);
+    showToast("Monthly budget limit updated successfully!");
 }
 
 function renderBarChart(labels, dataValues) {

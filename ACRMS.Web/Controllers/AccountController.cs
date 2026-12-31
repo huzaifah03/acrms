@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace ACRMS.Web.Controllers;
@@ -23,6 +24,9 @@ public class AccountController : ControllerBase
     }
 
     public record CredentialsDto(string Username, string Password);
+    public record BudgetDto([Range(0, double.MaxValue)] decimal MaxBudget);
+
+    private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpPost("register")]
     public async Task<IActionResult> Register(CredentialsDto dto)
@@ -41,7 +45,7 @@ public class AccountController : ControllerBase
         await _db.SaveChangesAsync();
 
         await SignInUser(user);
-        return Ok(new { username = user.Username });
+        return Ok(new { username = user.Username, maxBudget = user.MaxBudget });
     }
 
     [HttpPost("login")]
@@ -56,7 +60,7 @@ public class AccountController : ControllerBase
             return Unauthorized(new { error = "Invalid username or password." });
 
         await SignInUser(user);
-        return Ok(new { username = user.Username });
+        return Ok(new { username = user.Username, maxBudget = user.MaxBudget });
     }
 
     [HttpPost("logout")]
@@ -68,9 +72,23 @@ public class AccountController : ControllerBase
 
     [HttpGet("me")]
     [Authorize]
-    public IActionResult Me()
+    public async Task<IActionResult> Me()
     {
-        return Ok(new { username = User.Identity?.Name });
+        var user = await _db.Users.FindAsync(CurrentUserId);
+        if (user is null) return Unauthorized();
+        return Ok(new { username = user.Username, maxBudget = user.MaxBudget });
+    }
+
+    [HttpPut("budget")]
+    [Authorize]
+    public async Task<IActionResult> UpdateBudget(BudgetDto dto)
+    {
+        var user = await _db.Users.FindAsync(CurrentUserId);
+        if (user is null) return Unauthorized();
+
+        user.MaxBudget = dto.MaxBudget;
+        await _db.SaveChangesAsync();
+        return Ok(new { maxBudget = user.MaxBudget });
     }
 
     private async Task SignInUser(User user)

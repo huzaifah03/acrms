@@ -5,6 +5,8 @@ ACRMS.Web/*.db
 ACRMS.Web/*.db-journal
 ACRMS.Web/*.db-wal
 ACRMS.Web/*.db-shm
+ACRMS.Tests/bin/
+ACRMS.Tests/obj/
 
 ## Editor / OS
 .vs/
