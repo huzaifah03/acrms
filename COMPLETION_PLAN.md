@@ -138,11 +138,11 @@ ACRMS/
 
 ---
 
-## 8. Phase 7 — Report & Submission Finalization
+## 8. Phase 7 — Report & Submission Finalization — ✅ Done
 
-1. Update [`ACRMS-Project-Report.docx`](ACRMS-Project-Report.docx): Design section now describes the *real* ASP.NET Core MVC + EF Core backend instead of "planned"; Output section gets fresh screenshots from the connected app (same demo script as before, now against the real database); Reflection section updated with what actually shipped vs. what's still a stretch goal.
-2. Update [`VIVA_PREP.md`](VIVA_PREP.md) Q&A: several answers currently say "not yet, by design" (database, auth) — update those once Phases 2–4 land, since the examiner will expect the real implementation to match what's demoed.
-3. Final clean run-through of the demo script end to end.
+1. ✅ [`ACRMS-Project-Report.docx`](ACRMS-Project-Report.docx) regenerated: Design section now describes the real ASP.NET Core MVC + EF Core backend, cookie auth, cascade delete, and the Swiss mono UI; Output section has 5 fresh screenshots from the connected app running against the real database; Reflection section covers what actually shipped, including the SDK-environment constraint and the record-validation bug found along the way.
+2. ✅ [`VIVA_PREP.md`](VIVA_PREP.md) fully rewritten: every "not yet, by design" answer (database, auth, isolation) now describes the real implementation, with new sections on cookie auth/password hashing, per-user isolation, cascade delete, the `EnsureCreated()` trade-off, and the Swiss mono design system.
+3. ✅ Final clean demo run-through completed end to end against the running app (register → add customers/expenses → filters → budget alert → logout/login persistence).
 
 ---
 
