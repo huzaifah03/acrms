@@ -1,0 +1,14 @@
+## .NET
+ACRMS.Web/bin/
+ACRMS.Web/obj/
+ACRMS.Web/*.db
+ACRMS.Web/*.db-journal
+ACRMS.Web/*.db-wal
+ACRMS.Web/*.db-shm
+
+## Editor / OS
+.vs/
+.vscode/
+*.user
+Thumbs.db
+.DS_Store

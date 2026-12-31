@@ -1,0 +1,153 @@
+# ACRMS — Completion Plan
+
+Advanced Customer Record & Financial Management System
+Target stack: ASP.NET Core MVC (.NET 8) + Entity Framework Core + SQLite · HTML5/CSS3/vanilla JS frontend (already built)
+
+---
+
+## 1. Current State (as of today)
+
+**Done — Phase 1, frontend prototype:**
+- Location: [`ACRMS/wwwroot`](wwwroot)
+- Full Customer CRUD (Name, Email, Contact) with a live directory table.
+- Full Expense Tracking CRUD, every expense linked to a customer (one-to-many relationship modeled client-side).
+- Cascading delete (removing a customer removes their linked expenses, with confirmation).
+- Real-time search/category/customer/date filters (combinable).
+- Budget tracking with overspend alert banner.
+- Live category-breakdown chart (Chart.js).
+- CSV export (resolves customer name, not raw ID).
+- Mock login (any username/password), gating the dashboard.
+- **Persistence:** `localStorage` only — no backend, no real database yet.
+
+**Not started:** everything backend. No ASP.NET Core project exists yet. This plan starts there.
+
+**Supporting docs already in this folder:** [`VIVA_PREP.md`](VIVA_PREP.md), [`ACRMS-Project-Report.docx`](ACRMS-Project-Report.docx), screenshots in [`docs/screenshots`](docs/screenshots).
+
+---
+
+## 2. Target Architecture
+
+```
+ACRMS/
+  wwwroot/                 ← existing frontend, served as ASP.NET Core static files (unchanged)
+    index.html
+    css/styles.css
+    js/app.js               ← only file that changes meaningfully (fetch calls replace localStorage calls)
+  ACRMS.sln
+  ACRMS.Web/                ← ASP.NET Core MVC/API project
+    Program.cs
+    appsettings.json
+    Controllers/
+      CustomersController.cs
+      ExpensesController.cs
+      AccountController.cs   (Phase 4)
+    Models/
+      Customer.cs
+      Expense.cs
+      ApplicationUser.cs      (Phase 4)
+    Data/
+      AppDbContext.cs
+      Migrations/
+    wwwroot/                 ← symlink/copy target, or ACRMS.Web serves the existing wwwroot directly
+  ACRMS.Tests/               (Phase 6)
+```
+
+**Why ASP.NET Core MVC serving static files instead of a separate frontend project:** keeps the course's required ASP.NET Core MVC + EF Core stack front and center, while reusing 100% of the already-built and tested UI. The existing `wwwroot` folder just becomes *the* `wwwroot` of the new web project — no rewrite.
+
+---
+
+## 3. Phase 2 — Backend Scaffolding
+
+**Goal:** a running ASP.NET Core MVC project with a real database, empty of business logic wiring to the frontend yet.
+
+1. `dotnet new mvc -n ACRMS.Web` (or Web API template — MVC template is fine since Views aren't required; Controllers can return JSON).
+2. Add NuGet packages: `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Design`.
+3. Define models:
+   ```csharp
+   public class Customer {
+       public int Id { get; set; }
+       public string UserId { get; set; }   // owner — set from the authenticated user in Phase 4
+       [Required] public string Name { get; set; }
+       [Required, EmailAddress] public string Email { get; set; }
+       [Required] public string Contact { get; set; }
+       public ICollection<Expense> Expenses { get; set; }
+   }
+
+   public class Expense {
+       public int Id { get; set; }
+       public int CustomerId { get; set; }
+       public Customer Customer { get; set; }
+       [Required] public string Title { get; set; }
+       [Required] public string Category { get; set; }
+       [Range(1, double.MaxValue)] public decimal Amount { get; set; }
+       public DateTime Date { get; set; }
+   }
+   ```
+4. `AppDbContext` with `DbSet<Customer>`, `DbSet<Expense>`, and the FK relationship configured (`OnDelete(DeleteBehavior.Cascade)` to match the frontend's existing cascading-delete behavior).
+5. `dotnet ef migrations add InitialCreate` → `dotnet ef database update` against SQLite (`acrms.db`).
+6. Copy the existing `ACRMS/wwwroot` contents into `ACRMS.Web/wwwroot` (or point the project's static files root at it).
+7. Scaffold empty `CustomersController` and `ExpensesController` as API controllers (`[ApiController]`, `[Route("api/[controller]")]`) with stub actions returning `Ok()`.
+8. **Checkpoint:** `dotnet run`, confirm the existing frontend loads at the new URL exactly as it does today (static files only, API not wired yet).
+
+---
+
+## 4. Phase 3 — Real CRUD Endpoints + Wire the Frontend
+
+**Goal:** replace every `localStorage` read/write in `app.js` with real `fetch` calls, with no visible behavior change for the user.
+
+1. Implement full CRUD in `CustomersController`:
+   - `GET /api/customers`, `GET /api/customers/{id}`, `POST`, `PUT /api/customers/{id}`, `DELETE /api/customers/{id}`.
+   - `DELETE` cascades to that customer's expenses (matches current frontend confirmation UX — keep the confirm dialog client-side, just make the actual delete hit the API).
+2. Implement full CRUD in `ExpensesController`:
+   - `GET /api/expenses` with optional query params mirroring the existing client-side filters: `search`, `category`, `customerId`, `startDate`, `endDate` — move the filtering logic from JS into a LINQ query so the server does the work.
+   - `POST`, `PUT /api/expenses/{id}`, `DELETE /api/expenses/{id}`.
+3. In `app.js`:
+   - Replace `loadCustomers`/`saveCustomers` and `loadExpenses`/`saveExpenses` with `fetch()` calls to the endpoints above.
+   - Keep `STORAGE_KEYS.user` and `STORAGE_KEYS.budget` on `localStorage` for now (auth and budget aren't part of this phase).
+4. Add server-side Data Annotations validation (already modeled above) and return `400` with field errors on failure; surface those in the existing toast system.
+5. **Checkpoint:** full manual regression of the Phase 1 verification workflow (add/edit/delete customer, add/edit/delete expense, all filters, cascading delete, CSV export) — now against the real database, restarting the server to confirm data survives (something `localStorage` already did, but now it's a shared database).
+
+---
+
+## 5. Phase 4 — Authentication
+
+**Goal:** replace the mock login with real auth; scope data per user.
+
+1. Add `Microsoft.AspNetCore.Identity.EntityFrameworkCore`; extend `AppDbContext` with `IdentityDbContext`.
+2. **Decided:** each logged-in user sees only their own customers/expenses. The `UserId` column added to `Customer` in Phase 2 gets set from the authenticated user on create, and every query in `CustomersController`/`ExpensesController` filters by it.
+3. Build `AccountController` with register/login/logout actions; switch to cookie authentication.
+4. Replace the frontend's `handleLogin`/`handleLogout` mock with real form posts to `/api/account/login` and `/api/account/logout`; keep the same login modal UI.
+5. `[Authorize]` on `CustomersController`/`ExpensesController`; filter queries by the authenticated user's ID.
+6. **Checkpoint:** two different registered users each see only their own customers/expenses.
+
+---
+
+## 6. Phase 5 — Advanced Features & Polish
+
+1. Persist the budget limit server-side (`Budget` table or a column on the user), replacing the `localStorage` budget key.
+2. Keep Chart.js and CSV export working against the real API responses (minimal change — they already consume whatever `fetchExpenses()` returns).
+3. Optional stretch goals (only if time allows): per-customer spend history view, monthly trend chart.
+
+---
+
+## 7. Phase 6 — Testing & QA
+
+1. Unit tests (`ACRMS.Tests`, xUnit) for controller logic: CRUD happy paths, validation failures, cascading delete, filter query correctness.
+2. Manual regression pass across the full verification workflow from Phase 3, now including auth: logged-out access is blocked, two-user data isolation holds.
+3. Responsive/cross-browser check (desktop + narrow viewport) — the CSS already handles this; just confirm nothing regressed.
+
+---
+
+## 8. Phase 7 — Report & Submission Finalization
+
+1. Update [`ACRMS-Project-Report.docx`](ACRMS-Project-Report.docx): Design section now describes the *real* ASP.NET Core MVC + EF Core backend instead of "planned"; Output section gets fresh screenshots from the connected app (same demo script as before, now against the real database); Reflection section updated with what actually shipped vs. what's still a stretch goal.
+2. Update [`VIVA_PREP.md`](VIVA_PREP.md) Q&A: several answers currently say "not yet, by design" (database, auth) — update those once Phases 2–4 land, since the examiner will expect the real implementation to match what's demoed.
+3. Final clean run-through of the demo script end to end.
+
+---
+
+## 9. Decisions
+
+- **Multi-tenancy — decided:** each logged-in user only sees their own customers/expenses.
+- **Hosting for the viva:** running locally via `dotnet run` is enough for a live demo — confirm that's all that's needed (no deployment required)?
+- **Timeline:** no committed deadline is currently on record for this phase — say if there is one so the phases above can be paced accordingly.
